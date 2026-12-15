@@ -10,11 +10,12 @@ fn tile(ui: &mut egui::Ui, size: egui::Vec2, title: &str, desc: &str, status: (S
     let p = ui.painter();
     p.rect_filled(rect, 12.0, if hover { Color32::from_gray(58) } else { Color32::from_gray(40) });
     p.rect_stroke(rect, 12.0, Stroke::new(if hover { 2.0 } else { 1.0 }, if hover { accent } else { Color32::from_gray(75) }), egui::StrokeKind::Inside);
-    p.rect_filled(egui::Rect::from_min_size(rect.min + egui::vec2(18.0, 16.0), egui::vec2(40.0, 4.0)), 2.0, accent);
-    p.text(rect.min + egui::vec2(18.0, 42.0), Align2::LEFT_CENTER, title, FontId::proportional(24.0), Color32::WHITE);
-    let galley = p.layout(desc.to_owned(), FontId::proportional(15.0), Color32::from_gray(190), size.x - 36.0);
-    p.galley(rect.min + egui::vec2(18.0, 64.0), galley, Color32::from_gray(190));
-    p.text(rect.left_bottom() + egui::vec2(18.0, -18.0), Align2::LEFT_CENTER, status.0, FontId::proportional(14.0), status.1);
+    p.rect_filled(egui::Rect::from_min_size(rect.min + egui::vec2(16.0, 12.0), egui::vec2(34.0, 3.0)), 2.0, accent);
+    p.text(rect.min + egui::vec2(16.0, 32.0), Align2::LEFT_CENTER, title, FontId::proportional(21.0), Color32::WHITE);
+    let galley = p.layout(desc.to_owned(), FontId::proportional(13.5), Color32::from_gray(190), size.x - 32.0);
+    p.galley(rect.min + egui::vec2(16.0, 50.0), galley, Color32::from_gray(190));
+    // the status sits top right, so it never fights with the description
+    p.text(rect.right_top() + egui::vec2(-14.0, 32.0), Align2::RIGHT_CENTER, status.0, FontId::proportional(12.5), status.1);
     resp.clicked()
 }
 
@@ -36,8 +37,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         ui.add_space(12.0);
 
         let gap = 14.0;
-        let w = ((ui.available_width() - 2.0 * gap) / 3.0).floor().min(380.0);
-        let size = egui::vec2(w, 150.0);
+        // As many columns as fit comfortably, so the whole menu stays in view on a small window.
+        let cols = if ui.available_width() >= 1150.0 { 4 } else if ui.available_width() >= 700.0 { 3 } else { 2 };
+        let w = ((ui.available_width() - (cols as f32 - 1.0) * gap) / cols as f32).floor().min(380.0);
+        let size = egui::vec2(w, 112.0);
         let n_cal = app.cals.len();
         let n_saved = app.saved.items.len();
         let cal_status = if n_cal == 0 { (t("Not calibrated yet").to_string(), AMBER) } else { (tf("✔ {} range{} saved", vec![n_cal.to_string(), if super::i18n::sv() { String::new() } else if n_cal == 1 { String::new() } else { "s".into() }]), GREEN) };
@@ -58,7 +61,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             (Tab::Calibrate, t("Calibrate"), t("Removes the errors of cable and connectors, so the numbers can be trusted."), cal_status, AMBER),
             (Tab::Charts, t("Advanced"), t("Smith chart, impedance, S21 and markers for the full picture."), (String::new(), BLUE), Color32::from_gray(160)),
         ];
-        for row in tiles.chunks(3) {
+        for row in tiles.chunks(cols) {
             ui.horizontal(|ui| {
                 for (tab, title, desc, status, accent) in row {
                     if tile(ui, size, title, desc, status.clone(), *accent) {
