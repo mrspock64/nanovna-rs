@@ -1,6 +1,7 @@
 mod antenna;
 mod cablecheck;
 mod chokecheck;
+mod chokelibrary;
 mod calibrate;
 mod charts;
 mod demo;
@@ -42,6 +43,7 @@ pub enum Tab {
     Multiband,
     Cable,
     Choke,
+    ChokeLib,
     Filter,
     Log,
     Match,
@@ -60,6 +62,7 @@ impl Tab {
             Tab::Multiband => t("Multi-band Scan"),
             Tab::Cable => t("Cable Check"),
             Tab::Choke => t("Choke Check"),
+            Tab::ChokeLib => t("Choke Library"),
             Tab::Filter => t("Filter Check"),
             Tab::Log => t("SWR Over Time"),
             Tab::Match => t("Match Helper"),
@@ -117,6 +120,7 @@ pub struct App {
     pub scan: multiband::State,
     pub cable: cablecheck::State,
     pub choke: chokecheck::State,
+    pub choke_lib: chokelibrary::State,
     pub filter: filtercheck::State,
     pub swrlog: swrlog::State,
     pub matcher: matchhelper::State,
@@ -174,6 +178,7 @@ impl App {
             scan: multiband::State::default(),
             cable: cablecheck::State::default(),
             choke: chokecheck::State::default(),
+            choke_lib: chokelibrary::State::load(),
             filter: filtercheck::State::default(),
             swrlog: swrlog::State::default(),
             matcher: matchhelper::State::default(),
@@ -193,6 +198,7 @@ impl App {
             Ok("multiband") => app.tab = Tab::Multiband,
             Ok("cable") => app.tab = Tab::Cable,
             Ok("choke") => app.tab = Tab::Choke,
+            Ok("chokelib") => app.tab = Tab::ChokeLib,
             Ok("filter") => app.tab = Tab::Filter,
             Ok("log") => app.tab = Tab::Log,
             Ok("match") => app.tab = Tab::Match,
@@ -213,6 +219,9 @@ impl App {
         }
         if std::env::var("NANOVNA_CHOKE_DEMO").is_ok() {
             app.choke.demo();
+        }
+        if std::env::var("NANOVNA_CHOKELIB_DEMO").is_ok() {
+            app.choke_lib.demo();
         }
         if std::env::var("NANOVNA_PARTS_DEMO").is_ok() {
             app.parts.demo();
@@ -339,7 +348,7 @@ impl App {
                 },
                 Msg::Once(0, d) => self.wiz_measured(d),
                 Msg::Once(cablecheck::TAG, d) => cablecheck::on_measure(self, d),
-                Msg::Once(t @ (2100 | 2101), d) => chokecheck::on_measure(self, t, d),
+                Msg::Once(t @ (chokecheck::TAG_THRU | chokecheck::TAG_CHOKE | chokecheck::TAG_LEAK), d) => chokecheck::on_measure(self, t, d),
                 Msg::Once(swrlog::TAG, d) => swrlog::on_measure(self, d),
                 Msg::Once(matchhelper::TAG, d) => matchhelper::on_measure(self, d),
                 Msg::Once(partsmeter::TAG, d) => partsmeter::on_measure(self, d),
@@ -398,7 +407,7 @@ impl App {
     }
 
     fn cal_chip(&mut self, ui: &mut egui::Ui) {
-        if matches!(self.tab, Tab::Home | Tab::Saved | Tab::Multiband | Tab::Cable | Tab::Choke | Tab::Filter | Tab::Log | Tab::Match | Tab::Parts | Tab::Calibrate) {
+        if matches!(self.tab, Tab::Home | Tab::Saved | Tab::Multiband | Tab::Cable | Tab::Choke | Tab::ChokeLib | Tab::Filter | Tab::Log | Tab::Match | Tab::Parts | Tab::Calibrate) {
             return;
         }
         match &self.cal_in_use {
@@ -469,6 +478,7 @@ impl eframe::App for App {
             Tab::Saved => saved::show(self, ui),
             Tab::Cable => cablecheck::show(self, ui),
             Tab::Choke => chokecheck::show(self, ui),
+            Tab::ChokeLib => chokelibrary::show(self, ui),
             Tab::Filter => filtercheck::show(self, ui),
             Tab::Log => swrlog::show(self, ui),
             Tab::Match => matchhelper::show(self, ui),

@@ -20,6 +20,10 @@ pub struct Settings {
     pub choke_stop: f64,
     pub choke_coax: bool,
     pub antenna_name: String,
+    pub choke_bands: Vec<usize>,
+    pub choke_min_ohm: f64,
+    pub choke_zcm: f64,
+    pub choke_prefix: String,
     pub log_mhz: f64,
     pub log_interval: u64,
     pub filter_start: f64,
@@ -44,6 +48,10 @@ pub fn snapshot(app: &App) -> Settings {
         choke_stop: app.choke.stop_mhz,
         choke_coax: app.choke.kind == Dut::CoaxChoke,
         antenna_name: app.antenna.antenna_name.clone(),
+        choke_bands: app.choke.spec.bands.clone(),
+        choke_min_ohm: app.choke.spec.min_ohm,
+        choke_zcm: app.choke.zcm,
+        choke_prefix: app.choke.prefix.clone(),
         log_mhz: app.swrlog.freq_mhz,
         log_interval: app.swrlog.interval_s,
         filter_start: app.filter.start_mhz,
@@ -72,6 +80,14 @@ pub fn restore(app: &mut App) {
         app.choke.stop_mhz = s.choke_stop;
     }
     app.antenna.antenna_name = s.antenna_name;
+    let spec = nanovna::choke::Spec { bands: s.choke_bands, min_ohm: s.choke_min_ohm };
+    if spec.is_valid() {
+        app.choke.spec = spec;
+    }
+    if s.choke_zcm >= 10.0 {
+        app.choke.zcm = s.choke_zcm;
+    }
+    app.choke.prefix = s.choke_prefix;
     if s.log_mhz > 0.0 && swrlog::INTERVALS.iter().any(|(i, _)| *i == s.log_interval) {
         app.swrlog.freq_mhz = s.log_mhz;
         app.swrlog.interval_s = s.log_interval;

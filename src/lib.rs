@@ -3,6 +3,7 @@ pub mod bands;
 pub mod cable;
 pub mod cal;
 pub mod choke;
+pub mod chokelib;
 pub mod filter;
 pub mod matching;
 pub mod parts;
