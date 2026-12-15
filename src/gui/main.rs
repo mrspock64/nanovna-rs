@@ -131,7 +131,17 @@ pub struct App {
     pub demo_view: bool,
 }
 
+/// `NANOVNA_SIM=sv4401a` (or `1` for the H4) runs the app against a simulated analyzer and
+/// never looks at the real serial ports.
+fn sim_kind() -> Option<String> {
+    let v = std::env::var("NANOVNA_SIM").ok()?;
+    Some(if v == "1" || v.is_empty() { "h4".to_string() } else { v })
+}
+
 pub fn nano_port() -> Option<String> {
+    if let Some(k) = sim_kind() {
+        return Some(format!("sim:{k}"));
+    }
     serialport::available_ports().ok()?.into_iter().find_map(|p| {
         let is = matches!(&p.port_type, serialport::SerialPortType::UsbPort(u) if u.vid == 0x0483 && u.pid == 0x5740);
         (is && (p.port_name.contains("/cu.") || !p.port_name.contains("/tty."))).then_some(p.port_name)
@@ -139,6 +149,9 @@ pub fn nano_port() -> Option<String> {
 }
 
 fn list_ports() -> Vec<String> {
+    if sim_kind().is_some() {
+        return nanovna::sim::Kind::all().iter().map(|(n, _)| format!("sim:{n}")).collect();
+    }
     serialport::available_ports()
         .unwrap_or_default()
         .into_iter()
@@ -387,8 +400,23 @@ impl App {
 
     fn conn_chip(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         if self.connected() {
-            let name = self.info.as_ref().and_then(|i| i.info.first().cloned()).unwrap_or_default();
-            ui.label(RichText::new(format!("● {}", name.trim_start_matches("Board: "))).color(GREEN));
+            let (name, tested) = self.info.as_ref().map(|i| (i.profile.name.to_string(), i.profile.tested)).unwrap_or_default();
+            let sim = if self.port.starts_with("sim:") { "SIM " } else { "" };
+            ui.label(RichText::new(format!("● {sim}{name}")).color(GREEN));
+            if !tested {
+                ui.label(RichText::new(t("(not tested on real hardware)")).small().color(AMBER));
+            }
+            if self.port.starts_with("sim:") {
+                let cur = nanovna::sim::scenario();
+                egui::ComboBox::from_id_salt("sim_scen").width(200.0).selected_text(format!("{} {}", t("Connected:"), cur.name())).show_ui(ui, |ui| {
+                    for s in nanovna::sim::Scenario::all() {
+                        let on = std::mem::discriminant(&s) == std::mem::discriminant(&cur);
+                        if ui.selectable_label(on, s.name()).clicked() {
+                            nanovna::sim::set_scenario(s);
+                        }
+                    }
+                });
+            }
             if ui.small_button(t("Disconnect")).clicked() {
                 self.disconnect();
                 self.manual_disconnect = true;

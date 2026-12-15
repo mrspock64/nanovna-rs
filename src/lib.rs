@@ -9,6 +9,8 @@ pub mod matching;
 pub mod parts;
 pub mod calc;
 pub mod complex;
+pub mod device;
+pub mod sim;
 pub mod report;
 pub mod results;
 pub mod store;

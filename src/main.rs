@@ -1,7 +1,6 @@
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
 use nanovna::{touchstone, vna::swr, Vna};
-use std::time::Duration;
 
 #[derive(Parser)]
 #[command(about = "NanoVNA-D / H4 / DipStick command line tool")]
@@ -106,10 +105,7 @@ fn main() -> Result<()> {
         return Ok(());
     }
     let name = match cli.port { Some(p) => p, None => find_port()? };
-    let port = serialport::new(&name, 115_200)
-        .timeout(Duration::from_millis(100))
-        .open()
-        .with_context(|| format!("opening {name}"))?;
+    let port = nanovna::shell::open_port(&name)?;
     let mut vna = Vna::new(port)?;
     match cli.cmd {
         Cmd::Ports => unreachable!(),
@@ -199,6 +195,8 @@ fn main() -> Result<()> {
             for l in vna.raw(&command.join(" "))? { println!("{l}"); }
         }
         Cmd::Info => {
+            let pr = &vna.info.profile;
+            println!("model: {}{}", pr.name, if pr.tested { "" } else { "  (not tested on real hardware)" });
             println!("version: {}", vna.info.version);
             for l in &vna.info.info { println!("{l}"); }
             println!("scan mask: {}", vna.info.scan_mask);

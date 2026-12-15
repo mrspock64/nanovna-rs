@@ -1,3 +1,4 @@
+use crate::device::{self, Profile};
 use crate::shell::Shell;
 use crate::touchstone::num_like::C;
 use anyhow::{anyhow, bail, Context, Result};
@@ -10,6 +11,7 @@ pub struct VnaInfo {
     pub info: Vec<String>,
     pub commands: Vec<String>,
     pub scan_mask: bool,
+    pub profile: Profile,
 }
 
 #[derive(Debug, Clone)]
@@ -43,22 +45,36 @@ impl<P: Read + Write> Vna<P> {
         let mut shell = Shell::new(port);
         // Wake the shell: a bare CR makes the device print a fresh prompt.
         let _ = shell.exec("", Duration::from_millis(500));
+        // The handshake accepts a reply that just stops, in case the prompt is not "ch> ".
+        let idle = Some(Duration::from_millis(300));
         let version = shell
-            .exec("version", SHORT)?
+            .exec_with("version", SHORT, idle)?
             .into_iter()
             .next()
             .ok_or_else(|| anyhow!("device sent no version"))?;
         let commands = shell
-            .exec("help", SHORT)?
+            .exec_with("help", SHORT, idle)?
             .join(" ")
             .split(|c: char| c.is_whitespace() || c == ',')
             .filter(|w| !w.is_empty())
             .map(String::from)
             .collect::<Vec<_>>();
-        let info = shell.exec("info", SHORT).unwrap_or_default();
+        let info = shell.exec_with("info", SHORT, idle).unwrap_or_default();
+        if !shell.prompt_seen {
+            shell.idle = idle;
+        }
+        let mut profile = device::detect(&version, &info);
         // Same rule the NanoVNA-Saver driver uses: firmware >= 0.7.1 has `scan ... 0bMASK`.
-        let scan_mask = parse_version(&version).map_or(false, |v| v >= (0, 7, 1));
-        Ok(Self { shell, info: VnaInfo { version, info, commands, scan_mask } })
+        // The SV models have it from the start.
+        let is_sv = matches!(profile.model, device::Model::Sv4401a | device::Model::Sv6301a);
+        profile.scan_mask = is_sv || parse_version(&version).map_or(false, |v| v >= (0, 7, 1));
+        let scan_mask = profile.scan_mask;
+        Ok(Self { shell, info: VnaInfo { version, info, commands, scan_mask, profile } })
+    }
+
+    /// Give the port back (tests read what the simulator was sent).
+    pub fn into_port(self) -> P {
+        self.shell.into_inner()
     }
 
     /// Send any shell command and return its reply lines (for debugging and probing).
@@ -75,19 +91,21 @@ impl<P: Read + Write> Vna<P> {
         if start >= stop || points < 2 {
             bail!("need start < stop and at least 2 points");
         }
-        let timeout = Duration::from_secs(5 + points as u64 / 20);
+        let ask = self.info.profile.ask_points(points);
+        let timeout = Duration::from_secs(5 + ask as u64 / 20);
         if self.info.scan_mask {
+            let (m_freq, _) = self.info.profile.masks();
             let freqs = self
                 .shell
-                .exec(&format!("scan {start} {stop} {points} 0b001"), timeout)?
+                .exec(&format!("scan {start} {stop} {ask} {m_freq}"), timeout)?
                 .iter()
                 .map(|l| l.parse::<u64>().with_context(|| format!("bad frequency line `{l}`")))
                 .collect::<Result<Vec<_>>>()?;
-            let (s11, s21) = self.scan_data(start, stop, points, timeout)?;
-            Self::check(freqs.len(), s11.len(), points)?;
-            Ok(Sweep { freqs, s11, s21 })
+            let (s11, s21) = self.scan_data(start, stop, ask, timeout)?;
+            Self::check(freqs.len(), s11.len(), ask)?;
+            Ok(Self::thin(Sweep { freqs, s11, s21 }, points))
         } else {
-            self.shell.exec(&format!("sweep {start} {stop} {points}"), SHORT)?;
+            self.shell.exec(&format!("sweep {start} {stop} {ask}"), SHORT)?;
             self.shell.exec("resume", SHORT)?;
             let freqs = self
                 .shell
@@ -97,8 +115,8 @@ impl<P: Read + Write> Vna<P> {
                 .collect::<Result<Vec<_>>>()?;
             let s11 = Self::parse_pairs(&self.shell.exec("data 0", timeout)?)?;
             let s21 = Self::parse_pairs(&self.shell.exec("data 1", timeout)?)?;
-            Self::check(freqs.len(), s11.len(), points)?;
-            Ok(Sweep { freqs, s11, s21 })
+            Self::check(freqs.len(), s11.len(), ask)?;
+            Ok(Self::thin(Sweep { freqs, s11, s21 }, points))
         }
     }
 
@@ -111,18 +129,20 @@ impl<P: Read + Write> Vna<P> {
         if start >= stop || points < 2 {
             bail!("need start < stop and at least 2 points");
         }
-        let timeout = Duration::from_secs(3 + points as u64 / 20);
-        let (s11, s21) = self.scan_data(start, stop, points, timeout)?;
-        if s11.len() != points {
-            bail!("device returned {} data points, expected {points}", s11.len());
+        let ask = self.info.profile.ask_points(points);
+        let timeout = Duration::from_secs(3 + ask as u64 / 20);
+        let (s11, s21) = self.scan_data(start, stop, ask, timeout)?;
+        if s11.len() != ask {
+            bail!("device returned {} data points, expected {ask}", s11.len());
         }
-        let step = (stop - start) as f64 / (points - 1) as f64;
-        let freqs = (0..points).map(|i| start + (step * i as f64).round() as u64).collect();
-        Ok(Sweep { freqs, s11, s21 })
+        let step = (stop - start) as f64 / (ask - 1) as f64;
+        let freqs = (0..ask).map(|i| start + (step * i as f64).round() as u64).collect();
+        Ok(Self::thin(Sweep { freqs, s11, s21 }, points))
     }
 
     fn scan_data(&mut self, start: u64, stop: u64, points: usize, t: Duration) -> Result<(Vec<C>, Vec<C>)> {
-        let lines = self.shell.exec(&format!("scan {start} {stop} {points} 0b110"), t)?;
+        let (_, m_data) = self.info.profile.masks();
+        let lines = self.shell.exec(&format!("scan {start} {stop} {points} {m_data}"), t)?;
         let (mut a, mut b) = (Vec::new(), Vec::new());
         for l in &lines {
             let v: Vec<f64> = l.split_whitespace().map(str::parse).collect::<Result<_, _>>()
@@ -134,6 +154,16 @@ impl<P: Read + Write> Vna<P> {
             b.push(C { re: v[2], im: v[3] });
         }
         Ok((a, b))
+    }
+
+    /// A device that cannot sweep as few points as asked gives more: keep an even selection,
+    /// first and last point included.
+    fn thin(s: Sweep, want: usize) -> Sweep {
+        if s.freqs.len() <= want {
+            return s;
+        }
+        let ix = device::thin_indices(s.freqs.len(), want);
+        Sweep { freqs: ix.iter().map(|&i| s.freqs[i]).collect(), s11: ix.iter().map(|&i| s.s11[i]).collect(), s21: ix.iter().map(|&i| s.s21[i]).collect() }
     }
 
     fn parse_pairs(lines: &[String]) -> Result<Vec<C>> {

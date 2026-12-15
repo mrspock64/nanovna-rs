@@ -176,7 +176,11 @@ pub fn rating_color(r: Rating) -> Color32 {
 }
 
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
-    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+    let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]);
+    if let Some(y) = std::env::var("NANOVNA_CHOKE_SCROLL").ok().and_then(|v| v.parse::<f32>().ok()) {
+        area = area.vertical_scroll_offset(y);
+    }
+    area.show(ui, |ui| {
         ui.add_space(2.0);
         ui.label(RichText::new(t("1. What are you measuring?")).strong());
         ui.horizontal(|ui| {

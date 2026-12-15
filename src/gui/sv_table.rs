@@ -510,6 +510,14 @@ pub fn lookup(s: &str) -> Option<&'static str> {
         "core, e.g. FT240-43" => "kärna, t.ex. FT240-43",
         "cable, e.g. RG-58" => "kabel, t.ex. RG-58",
         "Turns" => "Varv",
+        "(not tested on real hardware)" => "(inte testad på riktig hårdvara)",
+        "Connected:" => "Ansluten:",
+        "Through" => "Genomföring",
+        "Short" => "Kortslutning",
+        "Load 50 Ω" => "Last 50 Ω",
+        "Antenna (40 m dipole-like)" => "Antenn (som en 40 m-dipol)",
+        "Band-pass filter" => "Bandpassfilter",
+        "Open coax" => "Öppen koax",
         _ => return None,
     })
 }

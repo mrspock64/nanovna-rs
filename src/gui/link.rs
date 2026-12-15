@@ -1,7 +1,6 @@
 //! Background thread that owns the serial port so the UI never blocks.
 use eframe::egui;
 use nanovna::{Sweep, Vna, VnaInfo};
-use serialport::SerialPort;
 use std::collections::VecDeque;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError};
 use std::time::Duration;
@@ -47,10 +46,10 @@ pub fn worker(port_name: String, rx: Receiver<Cmd>, tx: Sender<Msg>, ctx: egui::
         ctx.request_repaint();
         ok
     };
-    let port: Box<dyn SerialPort> = match serialport::new(&port_name, 115_200).timeout(Duration::from_millis(100)).open() {
+    let port = match nanovna::shell::open_port(&port_name) {
         Ok(p) => p,
         Err(e) => {
-            say(Msg::Error(format!("Could not open {port_name}: {e}")));
+            say(Msg::Error(format!("Could not open {port_name}: {e:#}")));
             return;
         }
     };

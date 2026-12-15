@@ -301,7 +301,7 @@ th,td{{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}}th{{backgro
     }
     let _ = write!(
         o,
-        "<footer>{} {} {}. {}</footer></body></html>",
+        "<footer>{} {} {} {}</footer></body></html>",
         tr("Made with nanovna-rs,", "Skapad med nanovna-rs,"),
         fmt_date(now_unix),
         tr("Series impedance from S21 against a through reference.", "Serieimpedans från S21 mot en genomgångsreferens."),
