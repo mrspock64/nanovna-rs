@@ -54,7 +54,7 @@ impl Default for Beeper {
 
 impl Beeper {
     pub fn beep(&mut self, swr: f64) {
-        if cfg!(not(target_os = "macos")) || self.last.elapsed() < Duration::from_millis(260) {
+        if self.last.elapsed() < Duration::from_millis(260) {
             return;
         }
         self.last = Instant::now();
@@ -66,9 +66,34 @@ impl Beeper {
             let _ = std::fs::write(&file, wav(freq, 130));
         }
         std::thread::spawn(move || {
-            let _ = std::process::Command::new("afplay").arg(file).status();
+            play_file(&file);
         });
     }
+}
+
+/// Plays a short WAV with whatever the system provides (not tested on Windows/Linux hardware yet).
+fn play_file(file: &std::path::Path) {
+    use std::process::{Command, Stdio};
+    #[cfg(target_os = "macos")]
+    let _ = Command::new("afplay").arg(file).status();
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        let script = format!("(New-Object System.Media.SoundPlayer '{}').PlaySync()", file.display());
+        let _ = Command::new("powershell")
+            .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .status();
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let ok = Command::new("paplay").arg(file).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false);
+        if !ok {
+            let _ = Command::new("aplay").arg("-q").arg(file).status();
+        }
+    }
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    let _ = Stdio::null;
 }
 
 #[cfg(test)]

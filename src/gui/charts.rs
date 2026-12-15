@@ -84,7 +84,7 @@ pub fn smith(ui: &mut egui::Ui, size: f32, sweep: Option<&Sweep>, reference: Opt
 
 fn save(s: &Sweep, two_port: bool) -> String {
     let ext = if two_port { "s2p" } else { "s1p" };
-    let path = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(format!("nanovna.{ext}"));
+    let path = nanovna::store::home_dir().join(format!("nanovna.{ext}"));
     let text = if two_port { touchstone::s2p(&s.freqs, &s.s11, &s.s21) } else { touchstone::s1p(&s.freqs, &s.s11) };
     match std::fs::write(&path, text) {
         Ok(()) => tf("Saved {}", vec![path.display().to_string()]),

@@ -122,7 +122,7 @@ pub fn on_measure(app: &mut App, d: Sweep) {
 }
 
 fn export(samples: &[Sample]) -> String {
-    let path = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(format!("nanovna-swr-log-{}.csv", store::fmt_date(now_unix())));
+    let path = nanovna::store::home_dir().join(format!("nanovna-swr-log-{}.csv", store::fmt_date(now_unix())));
     match std::fs::write(&path, swrlog::csv(samples)) {
         Ok(()) => tf("Exported {}", vec![path.display().to_string()]),
         Err(e) => tf("Export failed: {}", vec![e.to_string()]),

@@ -3,12 +3,20 @@ use crate::cal::Cal;
 use anyhow::{Context, Result};
 use std::path::PathBuf;
 
+/// The user's home folder: `HOME` on Mac/Linux, `USERPROFILE` on Windows.
+pub fn home_dir() -> PathBuf {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// Settings folder: `$XDG_CONFIG_HOME`, else `%APPDATA%` on Windows, else `~/.config`.
 pub fn base() -> PathBuf {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-        .or_else(|| std::env::var_os("APPDATA").map(PathBuf::from))
-        .unwrap_or_else(|| PathBuf::from("."));
+        .or_else(|| if cfg!(windows) { std::env::var_os("APPDATA").map(PathBuf::from) } else { None })
+        .unwrap_or_else(|| home_dir().join(".config"));
     base.join("nanovna-rs")
 }
 

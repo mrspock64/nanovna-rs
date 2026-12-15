@@ -51,7 +51,7 @@ const PALETTE: [Color32; 6] = [
 
 fn export(r: &SavedResult) -> String {
     let name: String = r.name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
-    let path = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(format!("{name}.s1p"));
+    let path = nanovna::store::home_dir().join(format!("{name}.s1p"));
     match std::fs::write(&path, touchstone::s1p(&r.freqs, &r.s11)) {
         Ok(()) => tf("Exported {}", vec![path.display().to_string()]),
         Err(e) => tf("Export failed: {}", vec![e.to_string()]),
@@ -82,7 +82,7 @@ fn make_report(antenna: &str, items: &[SavedResult]) -> String {
     let html = report::html(antenna, items, super::i18n::sv(), now);
     let name: String = antenna.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
     let name = if name.is_empty() { "antenna".to_string() } else { name };
-    let path = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(format!("nanovna-report-{name}-{}.html", store::fmt_date(now)));
+    let path = nanovna::store::home_dir().join(format!("nanovna-report-{name}-{}.html", store::fmt_date(now)));
     match std::fs::write(&path, html) {
         Ok(()) => {
             open_in_browser(&path);

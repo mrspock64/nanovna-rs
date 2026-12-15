@@ -10,3 +10,8 @@ film*/.hyperframes/
 film*/.thumbnails/
 film*/.waveform-cache/
 film*/assets/music.wav
+# local tooling and video projects (kept out of the public repo)
+/film/
+/film-v/
+/demo/
+.claude/

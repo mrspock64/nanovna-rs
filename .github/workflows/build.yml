@@ -1,0 +1,79 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked
+      - run: cargo build --release --locked --bins
+
+  package-macos:
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build NanoVNA.app
+        run: scripts/make-app.sh
+      - name: Zip
+        run: |
+          mkdir dist
+          ditto -c -k --keepParent target/NanoVNA.app dist/nanovna-rs-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nanovna-rs-macos
+          path: dist/nanovna-rs-macos.zip
+
+  package-windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release --locked --bins
+      - name: Zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist/nanovna-rs | Out-Null
+          Copy-Item target/release/nanovna-gui.exe dist/nanovna-rs/
+          Copy-Item target/release/nanovna.exe dist/nanovna-rs/
+          Copy-Item README.md, LICENSE dist/nanovna-rs/
+          Compress-Archive -Path dist/nanovna-rs -DestinationPath dist/nanovna-rs-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nanovna-rs-windows
+          path: dist/nanovna-rs-windows-x64.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [package-macos, package-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" dist/*.zip \
+            --repo "${{ github.repository }}" \
+            --draft --title "${{ github.ref_name }}" \
+            --notes "Unsigned builds. macOS: right-click the app and choose Open the first time. Windows: SmartScreen may warn; choose More info, then Run anyway. Tested on a NanoVNA-H4 (DipStick DT-1.17) on macOS only so far."

@@ -141,7 +141,7 @@ fn file_name(s: &str) -> String {
 fn make_sheet(c: &SavedChoke, spec: &Spec, zcm: f64) -> String {
     let now = (now_ms() / 1000) as u64;
     let html = report::choke_sheet(c, spec, zcm, super::i18n::sv(), now);
-    let path = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(format!("nanovna-choke-{}-{}.html", file_name(&c.name), store::fmt_date(now)));
+    let path = nanovna::store::home_dir().join(format!("nanovna-choke-{}-{}.html", file_name(&c.name), store::fmt_date(now)));
     match std::fs::write(&path, html) {
         Ok(()) => {
             open_in_browser(&path);
@@ -168,7 +168,7 @@ fn export_table(items: &[&SavedChoke], spec: &Spec) -> String {
         out.push('\n');
     }
     let now = (now_ms() / 1000) as u64;
-    let path = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(format!("nanovna-choke-table-{}.csv", store::fmt_date(now)));
+    let path = nanovna::store::home_dir().join(format!("nanovna-choke-table-{}.csv", store::fmt_date(now)));
     match std::fs::write(&path, out) {
         Ok(()) => tf("Exported {}", vec![path.display().to_string()]),
         Err(e) => tf("Export failed: {}", vec![e.to_string()]),
