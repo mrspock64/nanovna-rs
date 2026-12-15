@@ -1,0 +1,12 @@
+target
+
+.DS_Store
+/target
+/demo/*.mp4
+.hyperframes/
+node_modules/
+renders/
+film*/.hyperframes/
+film*/.thumbnails/
+film*/.waveform-cache/
+film*/assets/music.wav
