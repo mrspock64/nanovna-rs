@@ -61,11 +61,13 @@ impl Profile {
 /// Pick the profile from what the device said. `version` and `info` are the reply lines.
 pub fn detect(version: &str, info: &[String]) -> Profile {
     let all = format!("{version} {}", info.join(" ")).to_ascii_lowercase();
+    // "NanoVNA-H 4", "NanoVNA-H4" and "NanoVNA H4" are the same board.
+    let squeezed: String = all.chars().filter(|c| !c.is_whitespace() && *c != '-' && *c != '_').collect();
     let model = if all.contains("sv4401") {
         Model::Sv4401a
     } else if all.contains("sv6301") {
         Model::Sv6301a
-    } else if all.contains("nanovna-h4") || all.contains("nanovna h4") || all.contains("-dt-") {
+    } else if squeezed.contains("nanovnah4") || all.contains("-dt-") {
         Model::NanoVnaH4
     } else if all.contains("nanovna-h") {
         Model::NanoVnaH
@@ -95,6 +97,9 @@ mod tests {
     fn recognises_the_models() {
         assert_eq!(detect("1.2.34-DT-1.17", &l("Board: NanoVNA-H4")).model, Model::NanoVnaH4);
         assert_eq!(detect("1.2.34", &l("Board: NanoVNA-H")).model, Model::NanoVnaH);
+        // what the real H4 reports
+        assert_eq!(detect("1.2.34", &l("Board: NanoVNA-H 4")).model, Model::NanoVnaH4);
+        assert_eq!(detect("1.2.34", &l("Board: NanoVNA H4")).model, Model::NanoVnaH4);
         assert_eq!(detect("0.7.3", &l("SV4401A")).model, Model::Sv4401a);
         assert_eq!(detect("0.7.3", &l("SYSJOINT SV6301A")).model, Model::Sv6301a);
         assert_eq!(detect("1.2.1", &l("")).model, Model::NanoVnaD);
