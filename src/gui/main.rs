@@ -435,16 +435,26 @@ impl App {
         }
     }
 
-    fn cal_chip(&mut self, ui: &mut egui::Ui) {
+    fn cal_chip(&mut self, ui: &mut egui::Ui, compact: bool) {
         if matches!(self.tab, Tab::Home | Tab::Saved | Tab::Multiband | Tab::Cable | Tab::Choke | Tab::ChokeLib | Tab::Filter | Tab::Log | Tab::Match | Tab::Parts | Tab::Calibrate) {
             return;
         }
         match &self.cal_in_use {
             Some(n) => {
-                ui.label(RichText::new(tf("✔ Calibrated: {}", vec![n.to_string()])).color(GREEN));
+                let full = tf("✔ Calibrated: {}", vec![n.to_string()]);
+                if compact {
+                    ui.label(RichText::new("✔").color(GREEN)).on_hover_text(full);
+                } else {
+                    ui.label(RichText::new(full).color(GREEN));
+                }
             }
             None => {
-                ui.label(RichText::new(t("⚠ Not calibrated for this sweep")).color(AMBER));
+                let full = t("⚠ Not calibrated for this sweep");
+                if compact {
+                    ui.label(RichText::new("⚠").color(AMBER)).on_hover_text(full);
+                } else {
+                    ui.label(RichText::new(full).color(AMBER));
+                }
             }
         }
     }
@@ -495,7 +505,9 @@ impl eframe::App for App {
                     if ui.button(if sv { "🇬🇧 English" } else { "🇸🇪 Svenska" }).clicked() {
                         i18n::set_sv(!sv);
                     }
-                    self.cal_chip(ui);
+                    // keep the calibration chip from running over the other controls in narrow windows
+                    let compact = ui.available_width() < 360.0;
+                    self.cal_chip(ui, compact);
                 });
             });
             ui.add_space(6.0);
@@ -550,8 +562,16 @@ fn disconnected(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context) {
 }
 
 fn main() -> eframe::Result {
+    // NANOVNA_SIZE=WxH is a dev override for testing small windows.
+    let size = std::env::var("NANOVNA_SIZE")
+        .ok()
+        .and_then(|v| {
+            let (w, h) = v.split_once('x')?;
+            Some([w.parse().ok()?, h.parse().ok()?])
+        })
+        .unwrap_or([1250.0, 820.0]);
     let opts = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1250.0, 820.0]).with_title("nanovna-rs"),
+        viewport: egui::ViewportBuilder::default().with_inner_size(size).with_min_inner_size([860.0, 560.0]).with_title("nanovna-rs"),
         ..Default::default()
     };
     eframe::run_native("nanovna-rs", opts, Box::new(|_cc| Ok(Box::new(App::new()))))

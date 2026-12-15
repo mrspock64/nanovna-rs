@@ -342,7 +342,8 @@ fn choose(app: &mut App, ui: &mut egui::Ui) {
 
 fn card(app: &mut App, ui: &mut egui::Ui, i: usize, name: &str, range: &str, who: &str, id: &str) {
     egui::Frame::group(ui.style()).show(ui, |ui| {
-        ui.set_width(ui.available_width());
+        // the group frame adds its own margins; leave room so the right-hand label isn't cut off
+        ui.set_width((ui.available_width() - 22.0).max(100.0));
         ui.horizontal(|ui| {
             ui.radio_value(&mut app.wiz.sel, i, RichText::new(name).strong());
             ui.label(RichText::new(range).weak());
