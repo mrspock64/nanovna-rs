@@ -5,13 +5,17 @@ mod calibrate;
 mod charts;
 mod demo;
 mod diagram;
+mod filtercheck;
 mod home;
 mod i18n;
 mod link;
+mod matchhelper;
 mod multiband;
+mod partsmeter;
 mod pick;
 mod saved;
 mod settings;
+mod swrlog;
 mod sound;
 mod sv_table;
 mod tune;
@@ -38,6 +42,10 @@ pub enum Tab {
     Multiband,
     Cable,
     Choke,
+    Filter,
+    Log,
+    Match,
+    Parts,
     Saved,
     Charts,
     Calibrate,
@@ -52,6 +60,10 @@ impl Tab {
             Tab::Multiband => t("Multi-band Scan"),
             Tab::Cable => t("Cable Check"),
             Tab::Choke => t("Choke Check"),
+            Tab::Filter => t("Filter Check"),
+            Tab::Log => t("SWR Over Time"),
+            Tab::Match => t("Match Helper"),
+            Tab::Parts => t("Parts Meter"),
             Tab::Saved => t("Saved Results"),
             Tab::Charts => t("Advanced: Charts"),
             Tab::Calibrate => t("Calibrate"),
@@ -105,6 +117,10 @@ pub struct App {
     pub scan: multiband::State,
     pub cable: cablecheck::State,
     pub choke: chokecheck::State,
+    pub filter: filtercheck::State,
+    pub swrlog: swrlog::State,
+    pub matcher: matchhelper::State,
+    pub parts: partsmeter::State,
     pub saved: saved::State,
     pub wiz: calibrate::Wizard,
     pub saved_settings: settings::Settings,
@@ -158,6 +174,10 @@ impl App {
             scan: multiband::State::default(),
             cable: cablecheck::State::default(),
             choke: chokecheck::State::default(),
+            filter: filtercheck::State::default(),
+            swrlog: swrlog::State::default(),
+            matcher: matchhelper::State::default(),
+            parts: partsmeter::State::default(),
             saved: saved::State::load(),
             wiz: calibrate::Wizard::default(),
             saved_settings: Default::default(),
@@ -173,6 +193,10 @@ impl App {
             Ok("multiband") => app.tab = Tab::Multiband,
             Ok("cable") => app.tab = Tab::Cable,
             Ok("choke") => app.tab = Tab::Choke,
+            Ok("filter") => app.tab = Tab::Filter,
+            Ok("log") => app.tab = Tab::Log,
+            Ok("match") => app.tab = Tab::Match,
+            Ok("parts") => app.tab = Tab::Parts,
             Ok("saved") => app.tab = Tab::Saved,
             Ok("charts") => app.tab = Tab::Charts,
             Ok("calibrate") => app.tab = Tab::Calibrate,
@@ -189,6 +213,15 @@ impl App {
         }
         if std::env::var("NANOVNA_CHOKE_DEMO").is_ok() {
             app.choke.demo();
+        }
+        if std::env::var("NANOVNA_PARTS_DEMO").is_ok() {
+            app.parts.demo();
+        }
+        if std::env::var("NANOVNA_LOG_DEMO").is_ok() {
+            app.swrlog.demo();
+        }
+        if std::env::var("NANOVNA_FILTER_DEMO").is_ok() {
+            app.filter.demo();
         }
         if std::env::var("NANOVNA_TUNE_DEMO").is_ok() {
             app.tune.demo = true;
@@ -307,6 +340,10 @@ impl App {
                 Msg::Once(0, d) => self.wiz_measured(d),
                 Msg::Once(cablecheck::TAG, d) => cablecheck::on_measure(self, d),
                 Msg::Once(t @ (2100 | 2101), d) => chokecheck::on_measure(self, t, d),
+                Msg::Once(swrlog::TAG, d) => swrlog::on_measure(self, d),
+                Msg::Once(matchhelper::TAG, d) => matchhelper::on_measure(self, d),
+                Msg::Once(partsmeter::TAG, d) => partsmeter::on_measure(self, d),
+                Msg::Once(t @ (filtercheck::TAG_THRU | filtercheck::TAG_FILTER), d) => filtercheck::on_measure(self, t, d),
                 Msg::Once(tag, d) => multiband::on_band(self, tag, d),
                 Msg::Error(e) => {
                     self.status = tf("Lost contact with the analyzer: {}", vec![e.to_string()]);
@@ -316,6 +353,10 @@ impl App {
                     self.scan.running = false;
                     self.cable.measuring = false;
                     self.choke.busy = 0;
+                    self.filter.busy = 0;
+                    swrlog::stop(self);
+                    self.matcher.busy = false;
+                    self.parts.busy = false;
                 }
             }
         }
@@ -357,7 +398,7 @@ impl App {
     }
 
     fn cal_chip(&mut self, ui: &mut egui::Ui) {
-        if matches!(self.tab, Tab::Home | Tab::Saved | Tab::Multiband | Tab::Cable | Tab::Choke | Tab::Calibrate) {
+        if matches!(self.tab, Tab::Home | Tab::Saved | Tab::Multiband | Tab::Cable | Tab::Choke | Tab::Filter | Tab::Log | Tab::Match | Tab::Parts | Tab::Calibrate) {
             return;
         }
         match &self.cal_in_use {
@@ -391,6 +432,9 @@ impl eframe::App for App {
         }
 
         if self.tab != self.prev_tab {
+            if self.tab != Tab::Log {
+                swrlog::stop(self);
+            }
             self.prev_tab = self.tab;
             self.apply_tab_mode();
         }
@@ -425,6 +469,10 @@ impl eframe::App for App {
             Tab::Saved => saved::show(self, ui),
             Tab::Cable => cablecheck::show(self, ui),
             Tab::Choke => chokecheck::show(self, ui),
+            Tab::Filter => filtercheck::show(self, ui),
+            Tab::Log => swrlog::show(self, ui),
+            Tab::Match => matchhelper::show(self, ui),
+            Tab::Parts => partsmeter::show(self, ui),
             _ if !self.connected() && !(matches!(self.tab, Tab::Tune | Tab::Antenna) && self.tune.demo) && !self.demo_view => disconnected(self, ui, &ctx),
             Tab::Antenna => antenna::show(self, ui),
             Tab::Tune => tune::show(self, ui),

@@ -4,6 +4,7 @@ use super::antenna::set_reference;
 use super::{App, AMBER, BLUE, GREEN};
 use eframe::egui::{self, Color32, RichText};
 use egui_plot::{HLine, Legend, Line, Plot, PlotPoints};
+use nanovna::report;
 use nanovna::results::{self, SavedResult};
 use nanovna::store;
 use nanovna::touchstone;
@@ -16,6 +17,10 @@ pub struct State {
     shown: HashSet<String>,
     armed: Option<String>,
     msg: Option<String>,
+    /// Only show this antenna (None = all).
+    only: Option<String>,
+    /// Ids whose antenna/note text was edited and not yet written to disk.
+    dirty: HashSet<String>,
 }
 
 impl State {
@@ -53,6 +58,40 @@ fn export(r: &SavedResult) -> String {
     }
 }
 
+/// The distinct antenna names, alphabetically.
+pub fn antennas(items: &[SavedResult]) -> Vec<String> {
+    let mut v: Vec<String> = items.iter().map(|r| r.antenna.trim().to_string()).filter(|a| !a.is_empty()).collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
+fn open_in_browser(path: &std::path::Path) -> bool {
+    #[cfg(target_os = "macos")]
+    let r = std::process::Command::new("open").arg(path).status();
+    #[cfg(target_os = "windows")]
+    let r = std::process::Command::new("cmd").args(["/C", "start", ""]).arg(path).status();
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let r = std::process::Command::new("xdg-open").arg(path).status();
+    r.map(|s| s.success()).unwrap_or(false)
+}
+
+/// Write the antenna report next to the exported files and open it.
+fn make_report(antenna: &str, items: &[SavedResult]) -> String {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let html = report::html(antenna, items, super::i18n::sv(), now);
+    let name: String = antenna.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
+    let name = if name.is_empty() { "antenna".to_string() } else { name };
+    let path = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(format!("nanovna-report-{name}-{}.html", store::fmt_date(now)));
+    match std::fs::write(&path, html) {
+        Ok(()) => {
+            open_in_browser(&path);
+            tf("Report saved as {} (opened in your browser: print it or save it as PDF)", vec![path.display().to_string()])
+        }
+        Err(e) => tf("Export failed: {}", vec![e.to_string()]),
+    }
+}
+
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
     if app.saved.items.is_empty() {
         ui.add_space(40.0);
@@ -67,9 +106,39 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     if let Some(m) = &app.saved.msg {
         ui.label(RichText::new(m.clone()).color(GREEN));
     }
+    let known = antennas(&app.saved.items);
+    if !known.is_empty() {
+        ui.horizontal(|ui| {
+            ui.label(t("Show antenna:"));
+            let shown = app.saved.only.clone().unwrap_or_else(|| t("All").into());
+            egui::ComboBox::from_id_salt("only_ant").width(200.0).selected_text(shown).show_ui(ui, |ui| {
+                if ui.selectable_label(app.saved.only.is_none(), t("All")).clicked() {
+                    app.saved.only = None;
+                }
+                for a in &known {
+                    if ui.selectable_label(app.saved.only.as_deref() == Some(a), a).clicked() {
+                        app.saved.only = Some(a.clone());
+                    }
+                }
+            });
+            // A report needs one antenna: the chosen one, or the only one there is.
+            let target = app.saved.only.clone().or_else(|| (known.len() == 1).then(|| known[0].clone()));
+            let enabled = target.is_some();
+            if ui.add_enabled(enabled, egui::Button::new(t("📄 Make a report"))).clicked() {
+                if let Some(a) = target {
+                    let list: Vec<SavedResult> = app.saved.items.iter().filter(|r| r.antenna.trim() == a).cloned().collect();
+                    app.saved.msg = Some(make_report(&a, &list));
+                }
+            }
+            if !enabled {
+                ui.label(RichText::new(t("pick one antenna to make its report")).weak());
+            }
+        });
+    }
     ui.add_space(4.0);
 
-    let items = app.saved.items.clone();
+    let all_items = app.saved.items.clone();
+    let items: Vec<SavedResult> = all_items.iter().filter(|r| app.saved.only.as_ref().is_none_or(|a| r.antenna.trim() == a)).cloned().collect();
     ui.columns(2, |cols| {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(&mut cols[0], |ui| {
             for r in &items {
@@ -84,6 +153,25 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                         _ => String::new(),
                     };
                     ui.label(format!("{}   {}", store::fmt_date(r.created_unix), range));
+                    if let Some(i) = app.saved.items.iter().position(|x| x.id == r.id) {
+                        let mut changed = false;
+                        let mut lost = false;
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new(t("Antenna:")).weak());
+                            let resp = ui.add(egui::TextEdit::singleline(&mut app.saved.items[i].antenna).hint_text(t("e.g. Dipole 20 m")).desired_width(180.0));
+                            changed |= resp.changed();
+                            lost |= resp.lost_focus();
+                        });
+                        let resp = ui.add(egui::TextEdit::multiline(&mut app.saved.items[i].note).hint_text(t("Note: what you changed, weather, cable...")).desired_rows(1).desired_width(f32::INFINITY));
+                        changed |= resp.changed();
+                        lost |= resp.lost_focus();
+                        if changed {
+                            app.saved.dirty.insert(r.id.clone());
+                        }
+                        if lost && app.saved.dirty.remove(&r.id) {
+                            let _ = results::save(&app.saved.items[i]);
+                        }
+                    }
                     if let Some((s, f)) = r.best() {
                         ui.label(tf("Best SWR {} at {} MHz", vec![format!("{:.2}", s.min(99.9)), format!("{:.3}", f as f64 / 1e6)]));
                     }

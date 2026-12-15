@@ -1,6 +1,6 @@
 //! Remembers your choices between runs (band, target, sweep range, language, beep…) in
 //! ~/.config/nanovna-rs/settings.json.
-use super::{diagram::Dut, App};
+use super::{diagram::Dut, swrlog, App};
 use nanovna::bands::Mode;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -19,6 +19,11 @@ pub struct Settings {
     pub choke_start: f64,
     pub choke_stop: f64,
     pub choke_coax: bool,
+    pub antenna_name: String,
+    pub log_mhz: f64,
+    pub log_interval: u64,
+    pub filter_start: f64,
+    pub filter_stop: f64,
 }
 
 fn path() -> PathBuf {
@@ -38,6 +43,11 @@ pub fn snapshot(app: &App) -> Settings {
         choke_start: app.choke.start_mhz,
         choke_stop: app.choke.stop_mhz,
         choke_coax: app.choke.kind == Dut::CoaxChoke,
+        antenna_name: app.antenna.antenna_name.clone(),
+        log_mhz: app.swrlog.freq_mhz,
+        log_interval: app.swrlog.interval_s,
+        filter_start: app.filter.start_mhz,
+        filter_stop: app.filter.stop_mhz,
     }
 }
 
@@ -60,6 +70,15 @@ pub fn restore(app: &mut App) {
     if s.choke_start > 0.0 && s.choke_stop > s.choke_start {
         app.choke.start_mhz = s.choke_start;
         app.choke.stop_mhz = s.choke_stop;
+    }
+    app.antenna.antenna_name = s.antenna_name;
+    if s.log_mhz > 0.0 && swrlog::INTERVALS.iter().any(|(i, _)| *i == s.log_interval) {
+        app.swrlog.freq_mhz = s.log_mhz;
+        app.swrlog.interval_s = s.log_interval;
+    }
+    if s.filter_start > 0.0 && s.filter_stop > s.filter_start {
+        app.filter.start_mhz = s.filter_start;
+        app.filter.stop_mhz = s.filter_stop;
     }
     if s.choke_coax {
         app.choke.kind = Dut::CoaxChoke;

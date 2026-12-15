@@ -43,12 +43,16 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         let cal_status = if n_cal == 0 { (t("Not calibrated yet").to_string(), AMBER) } else { (tf("✔ {} range{} saved", vec![n_cal.to_string(), if super::i18n::sv() { String::new() } else if n_cal == 1 { String::new() } else { "s".into() }]), GREEN) };
         let saved_status = (tf("{} saved", vec![n_saved.to_string()]), Color32::from_gray(150));
 
-        let tiles: [(Tab, &str, &str, (String, Color32), Color32); 8] = [
+        let tiles: [(Tab, &str, &str, (String, Color32), Color32); 12] = [
             (Tab::Antenna, t("Antenna Check"), t("Pick a band and see the SWR, the best frequency and how to trim the antenna."), (String::new(), BLUE), BLUE),
             (Tab::Tune, t("Tune Mode"), t("One big live SWR number while you adjust the antenna. Shows if you are getting better."), (String::new(), BLUE), Color32::from_rgb(120, 220, 120)),
             (Tab::Multiband, t("Multi-band Scan"), t("Measures every band in one go and shows which ones the antenna works on."), (String::new(), BLUE), Color32::from_rgb(255, 160, 80)),
             (Tab::Cable, t("Cable Check"), t("Length, loss and faults of a coax cable: where is the break, and is it still good?"), (String::new(), BLUE), Color32::from_rgb(80, 200, 200)),
             (Tab::Choke, t("Choke Check"), t("Impedance of a common-mode choke, balun or ferrite across the HF bands."), (String::new(), BLUE), Color32::from_rgb(230, 120, 160)),
+            (Tab::Filter, t("Filter Check"), t("Insertion loss, bandwidth and Q of a filter, crystal or trap, measured with S21."), (String::new(), BLUE), Color32::from_rgb(240, 200, 90)),
+            (Tab::Log, t("SWR Over Time"), t("Logs the SWR for minutes or hours: how the antenna behaves in rain, wind and heat."), (String::new(), BLUE), Color32::from_rgb(110, 200, 190)),
+            (Tab::Match, t("Match Helper"), t("Which coil and capacitor bring the antenna to 50 Ω? Measures it and suggests the parts."), (String::new(), BLUE), Color32::from_rgb(240, 140, 110)),
+            (Tab::Parts, t("Parts Meter"), t("Inductance, capacitance, Q and self-resonance of a loose coil or capacitor."), (String::new(), BLUE), Color32::from_rgb(150, 200, 255)),
             (Tab::Saved, t("Saved Results"), t("Keep measurements and compare before and after."), saved_status, Color32::from_rgb(170, 120, 230)),
             (Tab::Calibrate, t("Calibrate"), t("Removes the errors of cable and connectors, so the numbers can be trusted."), cal_status, AMBER),
             (Tab::Charts, t("Advanced"), t("Smith chart, impedance, S21 and markers for the full picture."), (String::new(), BLUE), Color32::from_gray(160)),

@@ -14,6 +14,12 @@ pub struct SavedResult {
     pub s11: Vec<C>,
     pub calibrated: bool,
     pub cal_name: Option<String>,
+    /// Which antenna this belongs to ("" = not filed under any). Older files have none.
+    #[serde(default)]
+    pub antenna: String,
+    /// Free text: what was changed, weather, feedline...
+    #[serde(default)]
+    pub note: String,
 }
 
 impl SavedResult {
@@ -24,6 +30,26 @@ impl SavedResult {
             .zip(&self.s11)
             .map(|(&f, &g)| (crate::vna::swr(g), f))
             .min_by(|a, b| a.0.partial_cmp(&b.0).unwrap())
+    }
+}
+
+impl SavedResult {
+    /// The stretch around the best point where the SWR stays under `limit`, as (low, high) Hz.
+    /// None when even the best point is above the limit.
+    pub fn band_below(&self, limit: f64) -> Option<(u64, u64)> {
+        let sw: Vec<f64> = self.s11.iter().map(|&g| crate::vna::swr(g)).collect();
+        let (i, &best) = sw.iter().enumerate().min_by(|a, b| a.1.partial_cmp(b.1).unwrap())?;
+        if best > limit {
+            return None;
+        }
+        let (mut lo, mut hi) = (i, i);
+        while lo > 0 && sw[lo - 1] <= limit {
+            lo -= 1;
+        }
+        while hi + 1 < sw.len() && sw[hi + 1] <= limit {
+            hi += 1;
+        }
+        Some((self.freqs[lo], self.freqs[hi]))
     }
 }
 
@@ -74,9 +100,37 @@ mod tests {
             s11: vec![C::new(0.5, 0.0), C::new(0.1, 0.0), C::new(0.3, 0.0)],
             calibrated: true,
             cal_name: None,
+            antenna: String::new(),
+            note: String::new(),
         };
         let (swr, f) = r.best().unwrap();
         assert_eq!(f, 2);
         assert!((swr - 1.2222222).abs() < 1e-6);
+    }
+
+    #[test]
+    fn usable_band_around_the_best_point() {
+        let g = |x: f64| C::new(x, 0.0);
+        // SWR: 3.0, 1.5, 1.22, 1.5, 3.0  (gamma 0.5, 0.2, 0.1, 0.2, 0.5)
+        let r = SavedResult {
+            id: "1".into(),
+            name: "t".into(),
+            created_unix: 0,
+            freqs: vec![10, 20, 30, 40, 50],
+            s11: vec![g(0.5), g(0.2), g(0.1), g(0.2), g(0.5)],
+            calibrated: true,
+            cal_name: None,
+            antenna: String::new(),
+            note: String::new(),
+        };
+        assert_eq!(r.band_below(2.0), Some((20, 40)));
+        assert_eq!(r.band_below(1.1), None);
+    }
+
+    #[test]
+    fn old_files_without_antenna_still_load() {
+        let json = r#"{"id":"1","name":"x","created_unix":1,"freqs":[1],"s11":[{"re":0.1,"im":0.0}],"calibrated":false,"cal_name":null}"#;
+        let r: SavedResult = serde_json::from_str(json).unwrap();
+        assert!(r.antenna.is_empty() && r.note.is_empty());
     }
 }

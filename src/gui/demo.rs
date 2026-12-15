@@ -47,11 +47,16 @@ pub fn apply(app: &mut App) {
         app.marker = app.marker.min(app.spec.points.saturating_sub(1));
     }
     if env("NANOVNA_SAVED_DEMO") {
-        let mk = |id: &str, name: &str, fr: f64, r: f64, age: u64| {
+        let mk = |id: &str, name: &str, fr: f64, r: f64, age: u64, ant: &str, note: &str| {
             let s = sweep(14_000_000, 14_350_000, 71, &[fr], r, 150.0);
-            SavedResult { id: id.into(), name: name.into(), created_unix: 1_797_000_000 - age, freqs: s.freqs, s11: s.s11, calibrated: true, cal_name: Some("HF, alla band".into()) }
+            SavedResult { id: id.into(), name: name.into(), created_unix: 1_797_000_000 - age, freqs: s.freqs, s11: s.s11, calibrated: true, cal_name: Some("HF, alla band".into()), antenna: ant.into(), note: note.into() }
         };
-        app.saved.items = vec![mk("c", "Dipol efter kapning", 14.18, 49.0, 0), mk("b", "Dipol före kapning", 13.92, 44.0, 3600), mk("a", "Dipol, första försöket", 13.70, 40.0, 90000)];
+        app.saved.items = vec![
+            mk("d", "Vertikal 20 m", 14.22, 52.0, 200, "Vertikal 20 m", "Nya radialer."),
+            mk("c", "Dipol efter kapning", 14.18, 49.0, 0, "Dipol 20 m", "Kapade 12 cm per sida."),
+            mk("b", "Dipol före kapning", 13.92, 44.0, 3600, "Dipol 20 m", "Torrt väder, kabel 15 m RG-213."),
+            mk("a", "Dipol, första försöket", 13.70, 40.0, 90000, "Dipol 20 m", ""),
+        ];
         app.saved.reset_shown();
     }
 }

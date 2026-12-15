@@ -17,6 +17,8 @@ pub enum Dut {
     Ferrite,
     /// A coil of coax, centre conductor and shield joined at both ends.
     CoaxChoke,
+    /// A filter (box with connectors) between the two ports.
+    Filter,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -79,6 +81,7 @@ pub fn bench(ui: &mut egui::Ui, dut: Dut, title: &str, active: bool) {
         Dut::Link => 26.0,
         Dut::Ferrite => 44.0,
         Dut::CoaxChoke => 80.0,
+        Dut::Filter => 58.0,
     };
     coax(&p, vec![ch1, Pos2::new(ch1.x, yc), Pos2::new(cx - half, yc)]);
     coax(&p, vec![ch0, Pos2::new(ch0.x, yc), Pos2::new(cx + half, yc)]);
@@ -88,7 +91,7 @@ pub fn bench(ui: &mut egui::Ui, dut: Dut, title: &str, active: bool) {
         Dut::Link => {
             wire(&p, vec![Pos2::new(cx - half, yc), Pos2::new(cx + half, yc)]);
             txt(&p, Pos2::new(cx, yc - 22.0), Align2::CENTER_CENTER, "short link", 13.0, COPPER);
-            txt(&p, Pos2::new(cx, yc - 40.0), Align2::CENTER_CENTER, "(the choke goes here later)", 11.0, Color32::from_gray(150));
+            txt(&p, Pos2::new(cx, yc - 40.0), Align2::CENTER_CENTER, "(the part you test goes here later)", 11.0, Color32::from_gray(150));
         }
         Dut::Ferrite => {
             let bg = ui.visuals().panel_fill;
@@ -102,6 +105,15 @@ pub fn bench(ui: &mut egui::Ui, dut: Dut, title: &str, active: bool) {
                 wire(&p, vec![Pos2::new(cx + c * 38.0, yc + s * 38.0), Pos2::new(cx + c * 9.0, yc + s * 9.0)]);
             }
             txt(&p, Pos2::new(cx, yc - 52.0), Align2::CENTER_CENTER, "ferrite core, wire through it", 13.0, COPPER);
+        }
+        Dut::Filter => {
+            let body = Rect::from_center_size(Pos2::new(cx, yc), egui::vec2(116.0, 56.0));
+            p.rect_filled(body, 6.0, Color32::from_rgb(70, 76, 92));
+            p.rect_stroke(body, 6.0, Stroke::new(2.0, Color32::from_gray(170)), egui::StrokeKind::Inside);
+            txt(&p, Pos2::new(cx, yc), Align2::CENTER_CENTER, "FILTER", 15.0, Color32::WHITE);
+            txt(&p, Pos2::new(cx - 40.0, yc + 40.0), Align2::CENTER_CENTER, "IN", 11.0, Color32::from_gray(160));
+            txt(&p, Pos2::new(cx + 40.0, yc + 40.0), Align2::CENTER_CENTER, "OUT", 11.0, Color32::from_gray(160));
+            txt(&p, Pos2::new(cx, yc - 42.0), Align2::CENTER_CENTER, "filter, crystal or trap", 13.0, COPPER);
         }
         Dut::CoaxChoke => {
             for k in 0..3 {

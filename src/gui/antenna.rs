@@ -18,6 +18,8 @@ pub struct State {
     pub mode: Option<Mode>,
     pub target_mhz: f64,
     pub save_name: String,
+    /// Which antenna new measurements are filed under.
+    pub antenna_name: String,
     pub msg: Option<String>,
     pub help: bool,
 }
@@ -54,6 +56,8 @@ fn save_current(app: &mut App) {
         s11: s.s11,
         calibrated: app.cal_in_use.is_some(),
         cal_name: app.cal_in_use.clone(),
+        antenna: app.antenna.antenna_name.trim().to_string(),
+        note: String::new(),
     };
     app.antenna.msg = Some(match results::save(&r) {
         Ok(_) => {
@@ -181,6 +185,18 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             ui.horizontal_wrapped(|ui| {
                 ui.label(t("Save this measurement:"));
                 ui.add(egui::TextEdit::singleline(&mut app.antenna.save_name).hint_text(t("name, e.g. Dipole before trimming")).desired_width(240.0));
+                ui.label(t("Antenna:"));
+                ui.add(egui::TextEdit::singleline(&mut app.antenna.antenna_name).hint_text(t("e.g. Dipole 20 m")).desired_width(150.0));
+                let known = super::saved::antennas(&app.saved.items);
+                if !known.is_empty() {
+                    egui::ComboBox::from_id_salt("known_ant").width(26.0).selected_text("▾").show_ui(ui, |ui| {
+                        for a in known {
+                            if ui.selectable_label(app.antenna.antenna_name == a, &a).clicked() {
+                                app.antenna.antenna_name = a;
+                            }
+                        }
+                    });
+                }
                 if ui.button(t("Save")).clicked() {
                     save_current(app);
                 }
