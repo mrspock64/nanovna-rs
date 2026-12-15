@@ -60,6 +60,7 @@ pub fn worker(port_name: String, rx: Receiver<Cmd>, tx: Sender<Msg>, ctx: egui::
             return;
         }
     };
+    vna.set_usb(nanovna::device::usb_info(&port_name));
     say(Msg::Connected(vna.info.clone()));
     let mut live: Option<(u64, u64, usize, bool)> = None;
     let mut queue: VecDeque<(u64, u64, usize, usize, u64)> = VecDeque::new();

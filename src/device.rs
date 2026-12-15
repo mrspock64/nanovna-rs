@@ -33,11 +33,37 @@ pub struct Profile {
     pub max_hz: u64,
     /// Checked on real hardware by the author.
     pub tested: bool,
+    /// What the recognition rested on, for the person who wonders why it says what it says.
+    pub evidence: Vec<String>,
+}
+
+/// What the operating system says about the USB device behind the serial port.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct UsbInfo {
+    pub vid: u16,
+    pub pid: u16,
+    pub manufacturer: Option<String>,
+    pub product: Option<String>,
+}
+
+impl UsbInfo {
+    /// ST's generic USB serial id, used by the NanoVNA-H, H4, D and many clones alike.
+    pub fn is_st_cdc(&self) -> bool {
+        (self.vid, self.pid) == (0x0483, 0x5740)
+    }
+}
+
+/// Look up the USB identity of a serial port by name. None for simulators and unknown ports.
+pub fn usb_info(port_name: &str) -> Option<UsbInfo> {
+    serialport::available_ports().ok()?.into_iter().find(|p| p.port_name == port_name).and_then(|p| match p.port_type {
+        serialport::SerialPortType::UsbPort(u) => Some(UsbInfo { vid: u.vid, pid: u.pid, manufacturer: u.manufacturer, product: u.product }),
+        _ => None,
+    })
 }
 
 impl Profile {
     pub fn of(model: Model) -> Self {
-        let base = Profile { model, name: "NanoVNA", scan_mask: true, decimal_mask: false, min_points: 2, max_points: 1024, min_hz: 0, max_hz: 0, tested: false };
+        let base = Profile { model, name: "NanoVNA", scan_mask: true, decimal_mask: false, min_points: 2, max_points: 1024, min_hz: 0, max_hz: 0, tested: false, evidence: Vec::new() };
         match model {
             Model::NanoVnaH => Profile { name: "NanoVNA-H", ..base },
             Model::NanoVnaH4 => Profile { name: "NanoVNA-H4", tested: true, min_hz: 50_000, max_hz: 1_500_000_000, ..base },
@@ -58,23 +84,55 @@ impl Profile {
     }
 }
 
-/// Pick the profile from what the device said. `version` and `info` are the reply lines.
-pub fn detect(version: &str, info: &[String]) -> Profile {
+/// Pick the profile from what the device said, which commands it has, and its USB identity.
+/// `version` and `info` are the reply lines; `commands` is the word list from `help`.
+pub fn detect(version: &str, info: &[String], commands: &[String], usb: Option<&UsbInfo>) -> Profile {
     let all = format!("{version} {}", info.join(" ")).to_ascii_lowercase();
     // "NanoVNA-H 4", "NanoVNA-H4" and "NanoVNA H4" are the same board.
     let squeezed: String = all.chars().filter(|c| !c.is_whitespace() && *c != '-' && *c != '_').collect();
+    let mut ev: Vec<String> = Vec::new();
     let model = if all.contains("sv4401") {
+        ev.push("device text names the SV4401A".into());
         Model::Sv4401a
     } else if all.contains("sv6301") {
+        ev.push("device text names the SV6301A".into());
         Model::Sv6301a
     } else if squeezed.contains("nanovnah4") || all.contains("-dt-") {
+        ev.push("device text names the NanoVNA-H4 / DipStick".into());
         Model::NanoVnaH4
     } else if all.contains("nanovna-h") {
+        ev.push("device text names the NanoVNA-H".into());
         Model::NanoVnaH
     } else {
+        ev.push("no known board name: treated as a generic NanoVNA".into());
         Model::NanoVnaD
     };
-    Profile::of(model)
+    let has = |c: &str| commands.iter().any(|x| x == c);
+    let mut p = Profile::of(model);
+    // The command set has to fit the claim.
+    let sv = matches!(model, Model::Sv4401a | Model::Sv6301a);
+    let fits = if sv { has("data") && has("scan") && has("sn") } else { has("data") && (has("scan") || has("sweep")) };
+    if commands.is_empty() {
+        ev.push("command list not read".into());
+    } else if fits {
+        ev.push("command set fits".into());
+    } else {
+        ev.push("command set does NOT fit the model name".into());
+        p.tested = false;
+    }
+    match usb {
+        Some(u) => {
+            ev.push(format!("USB {:04x}:{:04x}{}", u.vid, u.pid, u.product.as_deref().map(|s| format!(" \"{s}\"")).unwrap_or_default()));
+            // Only the stock STM32 id is known to belong to the H / H4 / D family.
+            if !sv && !u.is_st_cdc() {
+                ev.push("USB id is not the usual one for a NanoVNA".into());
+                p.tested = false;
+            }
+        }
+        None => ev.push("USB identity not known (simulator or unreadable)".into()),
+    }
+    p.evidence = ev;
+    p
 }
 
 /// Pick `want` of the `have` points, evenly, keeping the first and the last.
@@ -95,14 +153,35 @@ mod tests {
 
     #[test]
     fn recognises_the_models() {
-        assert_eq!(detect("1.2.34-DT-1.17", &l("Board: NanoVNA-H4")).model, Model::NanoVnaH4);
-        assert_eq!(detect("1.2.34", &l("Board: NanoVNA-H")).model, Model::NanoVnaH);
+        assert_eq!(detect("1.2.34-DT-1.17", &l("Board: NanoVNA-H4"), &[], None).model, Model::NanoVnaH4);
+        assert_eq!(detect("1.2.34", &l("Board: NanoVNA-H"), &[], None).model, Model::NanoVnaH);
         // what the real H4 reports
-        assert_eq!(detect("1.2.34", &l("Board: NanoVNA-H 4")).model, Model::NanoVnaH4);
-        assert_eq!(detect("1.2.34", &l("Board: NanoVNA H4")).model, Model::NanoVnaH4);
-        assert_eq!(detect("0.7.3", &l("SV4401A")).model, Model::Sv4401a);
-        assert_eq!(detect("0.7.3", &l("SYSJOINT SV6301A")).model, Model::Sv6301a);
-        assert_eq!(detect("1.2.1", &l("")).model, Model::NanoVnaD);
+        assert_eq!(detect("1.2.34", &l("Board: NanoVNA-H 4"), &[], None).model, Model::NanoVnaH4);
+        assert_eq!(detect("1.2.34", &l("Board: NanoVNA H4"), &[], None).model, Model::NanoVnaH4);
+        assert_eq!(detect("0.7.3", &l("SV4401A"), &[], None).model, Model::Sv4401a);
+        assert_eq!(detect("0.7.3", &l("SYSJOINT SV6301A"), &[], None).model, Model::Sv6301a);
+        assert_eq!(detect("1.2.1", &l(""), &[], None).model, Model::NanoVnaD);
+    }
+
+    fn words(s: &str) -> Vec<String> {
+        s.split_whitespace().map(String::from).collect()
+    }
+
+    #[test]
+    fn the_h4_is_only_trusted_when_text_commands_and_usb_agree() {
+        let cmds = words("help version info scan sweep data frequencies resume pause");
+        let st = UsbInfo { vid: 0x0483, pid: 0x5740, ..Default::default() };
+        let p = detect("1.2.34", &l("Board: NanoVNA-H 4"), &cmds, Some(&st));
+        assert!(p.model == Model::NanoVnaH4 && p.tested, "{:?}", p.evidence);
+        // some other USB chip claiming to be an H4
+        let other = UsbInfo { vid: 0x1234, pid: 0x0001, ..Default::default() };
+        let p = detect("1.2.34", &l("Board: NanoVNA-H 4"), &cmds, Some(&other));
+        assert!(!p.tested);
+        // commands that do not fit
+        let p = detect("1.2.34", &l("Board: NanoVNA-H 4"), &words("help version"), Some(&st));
+        assert!(!p.tested);
+        // the simulator has no USB identity, and does not count as a failure
+        assert!(detect("1.2.34", &l("Board: NanoVNA-H 4"), &cmds, None).tested);
     }
 
     #[test]

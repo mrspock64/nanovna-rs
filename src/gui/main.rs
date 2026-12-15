@@ -402,7 +402,8 @@ impl App {
         if self.connected() {
             let (name, tested) = self.info.as_ref().map(|i| (i.profile.name.to_string(), i.profile.tested)).unwrap_or_default();
             let sim = if self.port.starts_with("sim:") { "SIM " } else { "" };
-            ui.label(RichText::new(format!("● {sim}{name}")).color(GREEN));
+            let why = self.info.as_ref().map(|i| i.profile.evidence.join("\n")).unwrap_or_default();
+            ui.label(RichText::new(format!("● {sim}{name}")).color(GREEN)).on_hover_text(format!("{}\n{why}", t("Recognised by:")));
             if !tested {
                 ui.label(RichText::new(t("(not tested on real hardware)")).small().color(AMBER));
             }

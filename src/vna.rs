@@ -63,13 +63,21 @@ impl<P: Read + Write> Vna<P> {
         if !shell.prompt_seen {
             shell.idle = idle;
         }
-        let mut profile = device::detect(&version, &info);
+        let mut profile = device::detect(&version, &info, &commands, None);
         // Same rule the NanoVNA-Saver driver uses: firmware >= 0.7.1 has `scan ... 0bMASK`.
         // The SV models have it from the start.
         let is_sv = matches!(profile.model, device::Model::Sv4401a | device::Model::Sv6301a);
         profile.scan_mask = is_sv || parse_version(&version).map_or(false, |v| v >= (0, 7, 1));
         let scan_mask = profile.scan_mask;
         Ok(Self { shell, info: VnaInfo { version, info, commands, scan_mask, profile } })
+    }
+
+    /// Tell the driver what USB device the port belongs to, and recognise the model again.
+    pub fn set_usb(&mut self, usb: Option<device::UsbInfo>) {
+        let mut p = device::detect(&self.info.version, &self.info.info, &self.info.commands, usb.as_ref());
+        let is_sv = matches!(p.model, device::Model::Sv4401a | device::Model::Sv6301a);
+        p.scan_mask = is_sv || self.info.scan_mask;
+        self.info.profile = p;
     }
 
     /// Give the port back (tests read what the simulator was sent).

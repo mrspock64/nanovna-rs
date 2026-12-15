@@ -107,6 +107,7 @@ fn main() -> Result<()> {
     let name = match cli.port { Some(p) => p, None => find_port()? };
     let port = nanovna::shell::open_port(&name)?;
     let mut vna = Vna::new(port)?;
+    vna.set_usb(nanovna::device::usb_info(&name));
     match cli.cmd {
         Cmd::Ports => unreachable!(),
         Cmd::Compare { start, stop, points, every } => {
@@ -197,6 +198,7 @@ fn main() -> Result<()> {
         Cmd::Info => {
             let pr = &vna.info.profile;
             println!("model: {}{}", pr.name, if pr.tested { "" } else { "  (not tested on real hardware)" });
+            for e in &pr.evidence { println!("  - {e}"); }
             println!("version: {}", vna.info.version);
             for l in &vna.info.info { println!("{l}"); }
             println!("scan mask: {}", vna.info.scan_mask);

@@ -518,6 +518,7 @@ pub fn lookup(s: &str) -> Option<&'static str> {
         "Antenna (40 m dipole-like)" => "Antenn (som en 40 m-dipol)",
         "Band-pass filter" => "Bandpassfilter",
         "Open coax" => "Öppen koax",
+        "Recognised by:" => "Igenkänd genom:",
         _ => return None,
     })
 }
