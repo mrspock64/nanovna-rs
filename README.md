@@ -99,6 +99,11 @@ The choke is measured in series between the two ports. Its impedance is `Z = 2·
 
 This is a young project. The calculations are covered by unit tests and by a built-in simulator, but most of it has been checked against the author's own NanoVNA-H4 only. Bug reports with the device model and firmware version are welcome.
 
+## Contributors
+
+- [mrspock64](https://github.com/mrspock64): author, hardware testing and direction
+- Claude (Anthropic): co-author, wrote much of the code together with the author
+
 ## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).

@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 description = "Rust library and CLI for NanoVNA-D / NanoVNA-H4 (incl. DipStick firmware) over USB serial"
 license = "GPL-3.0-or-later"
+authors = ["mrspock64", "Claude (Anthropic)"]
 
 [dependencies]
 anyhow = "1"

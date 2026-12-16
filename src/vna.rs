@@ -64,7 +64,7 @@ impl<P: Read + Write> Vna<P> {
             shell.idle = idle;
         }
         let mut profile = device::detect(&version, &info, &commands, None);
-        // Same rule the NanoVNA-Saver driver uses: firmware >= 0.7.1 has `scan ... 0bMASK`.
+        // Firmware >= 0.7.1 supports `scan ... 0bMASK`.
         // The SV models have it from the start.
         let is_sv = matches!(profile.model, device::Model::Sv4401a | device::Model::Sv6301a);
         profile.scan_mask = is_sv || parse_version(&version).map_or(false, |v| v >= (0, 7, 1));
