@@ -433,6 +433,11 @@ impl App {
                 self.manual_disconnect = false;
                 self.connect(ctx);
             }
+            if ui.small_button(t("Simulator")).on_hover_text(t("Try the app without an analyzer. The simulator makes up demo data.")).clicked() {
+                self.port = "sim:h4".to_string();
+                self.manual_disconnect = false;
+                self.connect(ctx);
+            }
         }
     }
 
@@ -559,6 +564,29 @@ fn disconnected(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context) {
                 }
             });
         }
+        ui.add_space(28.0);
+        ui.separator();
+        ui.add_space(12.0);
+        ui.label(RichText::new(t("No analyzer at hand? Try the app with a simulated one.")).size(16.0));
+        ui.label(RichText::new(t("The simulator makes up its own measurements (demo data, not a real antenna or part). Good for testing and for learning the app.")).small().weak());
+        ui.add_space(8.0);
+        let kinds = [("h4", "NanoVNA-H4 (DipStick)"), ("sv4401a", "SV4401A"), ("h", "NanoVNA-H"), ("d", "NanoVNA-D")];
+        let id = ui.make_persistent_id("sim_pick");
+        let mut pick: usize = ui.data_mut(|d| d.get_temp(id)).unwrap_or(0);
+        ui.horizontal(|ui| {
+            ui.add_space((ui.available_width() / 2.0 - 190.0).max(0.0));
+            egui::ComboBox::from_id_salt("sim_kind").width(220.0).selected_text(kinds[pick].1).show_ui(ui, |ui| {
+                for (i, (_, label)) in kinds.iter().enumerate() {
+                    ui.selectable_value(&mut pick, i, *label);
+                }
+            });
+            if ui.button(t("Start simulator")).clicked() {
+                app.port = format!("sim:{}", kinds[pick].0);
+                app.manual_disconnect = false;
+                app.connect(ctx);
+            }
+        });
+        ui.data_mut(|d| d.insert_temp(id, pick));
     });
 }
 

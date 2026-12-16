@@ -519,6 +519,11 @@ pub fn lookup(s: &str) -> Option<&'static str> {
         "Band-pass filter" => "Bandpassfilter",
         "Open coax" => "Öppen koax",
         "Recognised by:" => "Igenkänd genom:",
+        "No analyzer at hand? Try the app with a simulated one." => "Ingen analysator till hands? Prova appen med en simulerad.",
+        "The simulator makes up its own measurements (demo data, not a real antenna or part). Good for testing and for learning the app." => "Simulatorn hittar på egna mätvärden (demodata, ingen riktig antenn eller komponent). Bra för att testa och lära sig appen.",
+        "Start simulator" => "Starta simulator",
+        "Simulator" => "Simulator",
+        "Try the app without an analyzer. The simulator makes up demo data." => "Prova appen utan analysator. Simulatorn hittar på demodata.",
         _ => return None,
     })
 }
