@@ -21,6 +21,7 @@ mod swrlog;
 mod sound;
 mod sv_table;
 mod tune;
+mod updatecheck;
 mod widgets;
 
 use i18n::{t, tf};
@@ -130,6 +131,7 @@ pub struct App {
     pub wiz: calibrate::Wizard,
     pub saved_settings: settings::Settings,
     pub demo_view: bool,
+    pub update: updatecheck::State,
 }
 
 /// `NANOVNA_SIM=sv4401a` (or `1` for the H4) runs the app against a simulated analyzer and
@@ -201,6 +203,7 @@ impl App {
             wiz: calibrate::Wizard::default(),
             saved_settings: Default::default(),
             demo_view: false,
+            update: Default::default(),
         };
         settings::restore(&mut app);
         app.saved_settings = settings::snapshot(&app);

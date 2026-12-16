@@ -524,6 +524,14 @@ pub fn lookup(s: &str) -> Option<&'static str> {
         "Start simulator" => "Starta simulator",
         "Simulator" => "Simulator",
         "Try the app without an analyzer. The simulator makes up demo data." => "Prova appen utan analysator. Simulatorn hittar på demodata.",
+        "Version {}" => "Version {}",
+        "Checking GitHub…" => "Frågar GitHub…",
+        "Check for updates" => "Sök uppdatering",
+        "Asks GitHub whether a newer version has been published. Nothing is downloaded or installed." => "Frågar GitHub om en nyare version har publicerats. Inget laddas ner eller installeras.",
+        "Version {} is available." => "Version {} finns.",
+        "Open the download page" => "Öppna nedladdningssidan",
+        "✔ You have the latest version." => "✔ Du har den senaste versionen.",
+        "Could not check: {}" => "Kunde inte kolla: {}",
         _ => return None,
     })
 }

@@ -77,5 +77,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             ui.add_space(6.0);
             ui.label(RichText::new(app.status.clone()).color(AMBER));
         }
+        super::updatecheck::show(&mut app.update, ui);
     });
 }

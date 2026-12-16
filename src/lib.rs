@@ -18,6 +18,7 @@ pub mod swrlog;
 pub mod tdr;
 pub mod shell;
 pub mod touchstone;
+pub mod update;
 pub mod vna;
 
 pub use vna::{Sweep, Vna, VnaInfo};
